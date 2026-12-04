@@ -138,6 +138,12 @@ Recomendação: deixe as visitas na rede de convidados do router, separada da re
 2. Se não der: `DEPLOY_MODE=lan LAN_HOST=<novo IP> make init` (mantém os segredos e atualiza `LAN_HOST` e `APP_ORIGIN`), depois `make up`.
 3. O certificado é emitido para o novo IP pela mesma CA, por isso não é preciso reinstalar a CA no telemóvel. A PWA instalada aponta para o endereço antigo: desinstale e instale de novo a partir do novo endereço.
 
+## Se a app mostrar "Desligado" com a stack a correr (modo `lan`)
+
+1. Confira o certificado que o Caddy serve: `scripts/ensure-cert.sh`. Se estiver vencido, o script reinicia o Caddy e espera por um válido.
+2. Isso acontece quando a stack fica parada mais de 7 dias: o primeiro certificado emitido ao arrancar já nasce vencido, e o Caddy só o corrige 10 min depois. O `make up` já faz a verificação. Quando é o Docker que sobe os contentores sozinho, depois de reiniciar o computador, a verificação não corre: rode `make up` ou espere 10 min.
+3. Se o certificado está válido e só o iPhone diz "fora de alcance", falta a confiança total na CA: [INSTALAR-NO-TELEMOVEL.md](INSTALAR-NO-TELEMOVEL.md).
+
 ## Testes e auditoria
 
 | Comando | O que faz |

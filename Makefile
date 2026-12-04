@@ -26,8 +26,9 @@ init: ## Gera o .env, sobe o Garage e cria bucket e chave da API
 	@scripts/init.sh
 
 .PHONY: up
-up: ## Constrói e sobe a stack (Caddy, API, Garage)
+up: ## Constrói e sobe a stack (Caddy, API, Garage) e confere o certificado do modo lan
 	$(COMPOSE) up -d --build --wait
+	@COMPOSE="$(COMPOSE)" scripts/ensure-cert.sh
 
 .PHONY: down
 down: ## Para a stack (os dados ficam nos volumes)
