@@ -111,5 +111,5 @@ security-check: ## curl contra a stack: cabeçalhos, cookies, 401, 403, 404 do /
 # --- desenvolvimento ------------------------------------------------------------
 
 .PHONY: dev-web
-dev-web: ## Vite em modo dev com proxy para a stack local (https://localhost)
+dev-web: ## Vite em modo dev com proxy para a stack do .env (APP_ORIGIN)
 	cd web && pnpm dev

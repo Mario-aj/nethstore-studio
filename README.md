@@ -52,7 +52,7 @@ Para experimentar nesta máquina: `DEPLOY_MODE=lan LAN_HOST=localhost make init 
 ## Desenvolvimento
 
 * API: `cd api && go test -race ./...`.
-* Web: `cd web && pnpm install && pnpm dev` (proxy para a stack em `https://localhost`) ou `pnpm dev:mock` (sem backend, com dados simulados).
+* Web: `cd web && pnpm install && pnpm dev` (proxy para a stack do `APP_ORIGIN` no `.env`; mude com `ESTUDIO_DEV_TARGET`) ou `pnpm dev:mock` (sem backend, com dados simulados).
 * Antes de cada commit: `make check`.
 
 ## Documentação

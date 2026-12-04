@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const require = createRequire(import.meta.url);
@@ -63,27 +64,54 @@ function mswWorker(): Plugin {
   };
 }
 
-// Dev proxy to the Caddy of the local stack. The API checks Origin == APP_ORIGIN,
-// so the proxy rewrites it to the target.
-const STACK = process.env.ESTUDIO_DEV_TARGET ?? 'https://localhost';
-const proxy = {
-  target: STACK,
-  changeOrigin: true,
-  secure: false,
-  configure: (p: {
-    on: (event: 'proxyReq', cb: (req: { setHeader: (k: string, v: string) => void }) => void) => void;
-  }) => {
-    p.on('proxyReq', (req) => req.setHeader('origin', STACK));
-  },
-};
+// Where `pnpm dev` sends /api and /s3: ESTUDIO_DEV_TARGET, else APP_ORIGIN from the
+// root .env (the stack's Caddy only serves a certificate for that host), else
+// https://localhost.
+function devTarget(mode: string): string {
+  const rootDir = fileURLToPath(new URL('..', import.meta.url));
+  const env = loadEnv(mode, rootDir, ['ESTUDIO_DEV_TARGET', 'APP_ORIGIN']);
+  return new URL(env.ESTUDIO_DEV_TARGET || env.APP_ORIGIN || 'https://localhost').origin;
+}
 
-export default defineConfig(({ mode }) => {
+// Dev proxy to the Caddy of the stack. The API checks Origin == APP_ORIGIN,
+// so the proxy rewrites it to the target.
+function stackProxy(target: string) {
+  return {
+    target,
+    changeOrigin: true,
+    secure: false,
+    configure: (p: {
+      on: (event: 'proxyReq', cb: (req: { setHeader: (k: string, v: string) => void }) => void) => void;
+    }) => {
+      p.on('proxyReq', (req) => req.setHeader('origin', target));
+    },
+  };
+}
+
+// Prints the proxy target next to Vite's URLs, since it now comes from the root .env.
+function announceStack(target: string): Plugin {
+  return {
+    name: 'estudio-dev-stack',
+    configureServer(server) {
+      const printUrls = server.printUrls.bind(server);
+      server.printUrls = () => {
+        printUrls();
+        server.config.logger.info(`  ➜  Stack:   ${target}`);
+      };
+    },
+  };
+}
+
+export default defineConfig(({ command, mode }) => {
   const origin = appOrigin();
+  const target = command === 'serve' && mode !== 'mock' ? devTarget(mode) : null;
+  const proxy = target ? stackProxy(target) : null;
   return {
     plugins: [
       react(),
       seo(origin),
       mode === 'mock' ? mswWorker() : null,
+      target ? announceStack(target) : null,
       VitePWA({
         strategies: 'generateSW',
         registerType: 'prompt',
@@ -128,7 +156,7 @@ export default defineConfig(({ mode }) => {
     },
     worker: { format: 'es' },
     server: {
-      proxy: mode === 'mock' ? undefined : { '/api': proxy, '/s3': proxy },
+      proxy: proxy ? { '/api': proxy, '/s3': proxy } : undefined,
     },
   };
 });
